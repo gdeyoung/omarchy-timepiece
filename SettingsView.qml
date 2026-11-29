@@ -6,6 +6,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
 import "zones.js" as Zones
+import "Probe.js" as Probe
 
 // Settings view: opened by the gear in the clock panel, swapped in over the
 // calendar. The popup itself stays a read-out — every control here writes
@@ -120,7 +121,7 @@ Column {
 
           Process {
             id: zoneRowProc
-            command: ["date", "+%-I:%M %p"]
+            command: Probe.wrap(Probe.DEADLINE_MS.zone, ["date", "+%-I:%M %p"])
             environment: ({ "TZ": zoneRow.modelData.zone })
             stdout: StdioCollector {
               waitForEnd: true
@@ -129,6 +130,7 @@ Column {
                 zoneRow.zoneTime = /^[0-9]{1,2}:[0-9]{2} (AM|PM)$/.test(t) ? t : ""
               }
             }
+            onExited: function (code, status) { if (clockPanel) clockPanel.noteProbeExit("zoneRow", code, status) }
           }
 
           Text {

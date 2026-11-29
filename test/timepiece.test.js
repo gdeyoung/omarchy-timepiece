@@ -142,7 +142,7 @@ test("stepTimerMinutes clamps to 1..600 and tolerates junk", () => {
 
 test("Panel reads worldClocks through Model and renders zone times via date", () => {
   assert.match(panel, /Model\.parseWorldClocks\(setting\("worldClocks", ""\)\)/)
-  assert.match(panel, /command: \["date", "\+%-I:%M %p"\]/)
+  assert.match(panel, /command: Probe\.wrap\(Probe\.DEADLINE_MS\.zone, \["date", "\+%-I:%M %p"\]\)/)
   assert.match(panel, /environment: \(\{ "TZ": zoneDelegate\.modelData\.zone \}\)/)
   assert.match(panel, /\^\[0-9\]\{1,2\}:\[0-9\]\{2\} \(AM\|PM\)\$/) // output validated before display
 })
@@ -246,8 +246,8 @@ test("BarWidget carries the countdown in the label and tolerates string state", 
   assert.match(barWidget, /value === true \|\| value === "true"/)
 })
 
-test("version moved to 0.4.0 with the feature set named", () => {
-  assert.equal(manifest.version, "0.5.0")
+test("version moved to 0.5.1 with the feature set named", () => {
+  assert.equal(manifest.version, "0.5.1")
   assert.match(manifest.description, /settings view/)
   assert.match(manifest.description, /countdown timer/)
   assert.match(manifest.description, /pomodoro/)
@@ -276,7 +276,7 @@ test("pomodoro wiring: exclusive modes, watcher owns the fire, notify on natural
   assert.match(barWidget, /function checkFires\(now\)/)
   assert.match(barWidget, /root\.checkFires\(root\.timerNow\.getTime\(\)\)/)
   assert.match(barWidget, /pomodoroMode !== "off" && pomodoroEndsAt > 0 && now >= pomodoroEndsAt/)
-  assert.match(barWidget, /pomoNotifyProc\.command = \["omarchy-notification-send", title, body\]/)
+  assert.match(barWidget, /pomoNotifyProc\.command = Probe\.wrap\(Probe\.DEADLINE_MS\.notify, \["omarchy-notification-send", title, body\]\)/)
   assert.match(barWidget, /function saveSettings\(patch\)/)
   assert.doesNotMatch(panel, /pomodoroAdvance\(true\)/) // the panel never fires on its own — it exists only while open
   assert.match(panel, /START CYCLE/)

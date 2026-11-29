@@ -115,10 +115,33 @@ The popup itself stays a read-out.
 Two things, by design: `date` (coreutils, read-only) — one call per
 configured world-clock zone per minute, as `TZ=<zone> date +%-I:%M %p`, with
 the output shape-validated before display; and `omarchy-notification-send`
-once per pomodoro phase flip (Omarchy's own notifier helper). No network,
-no package manager, no writes anywhere outside Omarchy's own settings API
+once per pomodoro phase flip (Omarchy's own notifier helper). Each run starts
+under `timeout(1)` with a hard deadline (2 s for `date`, 5 s for the
+notification), so a stalled helper is killed with its descendants and the
+next tick runs a fresh one (v0.5.1, below). No network, no package manager,
+no writes anywhere outside Omarchy's own settings API
 (`shell.setBarWidget` / `updateEntryInline`). The unit tests run
 `node --test test/`.
+
+## What's new
+
+- **v0.5.1** — Every command the plugin starts now has a hard deadline (from
+  the marketplace review, #16029). Each `TZ=<zone> date` read (popup row and
+  settings view) and each `omarchy-notification-send` starts under
+  `timeout(1)` (`Probe.js`: 2 s for `date`, 5 s for the fire-and-forget
+  notification), so a stalled helper is terminated together with all of its
+  descendants and the next minute tick / phase flip runs a fresh one. A run
+  that hit its deadline produces no time (its output fails the `h:mm AM/PM`
+  check) and no stuck "running" state: the kill-and-restart guards in
+  `refreshZone()` and `notifyPhase()` re-arm on process death. Each command's
+  last exit code (124 = deadline, TERM took; 9 with CrashExit = deadline,
+  KILL was needed) and the failure and deadline counters stay on the hosts
+  (`notifyProbeExit` on the bar widget; `zoneProbeExit` and `zoneRowProbeExit`
+  on the panel; `probeFailures` and `probeDeadlines` on both). Tests:
+  `test/deadline.test.mjs` — wrapper shape, a stalled helper killed with its
+  descendants (also when it ignores TERM), the real commands inside their
+  deadlines with `TZ` passing through, and no bare one-shot `Process`
+  command left in the QML.
 
 ## Install
 
