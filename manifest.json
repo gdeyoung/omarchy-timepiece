@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "gdeyoung.timepiece",
   "name": "Time Piece",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "author": "gdeyoung",
   "description": "Time Piece \u2014 Omarchy's clock with the date in the bar label, a gear-opened settings view (city-search world clocks with categorical label hues, date toggle), a countdown timer, and a self-running pomodoro \u2014 redesigned timer section: 24px mm:ss hero readout, TIMER/POMODORO mode tabs, remaining-time bar, 4-block cycle rail, phase-colored states (focus/break/long break co-coded with words)",
   "kinds": [

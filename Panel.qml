@@ -6,6 +6,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
 import "zones.js" as Zones
+import "Probe.js" as Probe
 
 // The clock's calendar popup: a month grid with ISO week numbers, built to
 // sit beside the weather panel — same hero-over-detail composition, same
@@ -88,6 +89,27 @@ Panel {
   //      gear at the popup's top-right opens the settings view, where zones
   //      are chosen — the row itself is a read-out.
   readonly property var worldClocks: Model.parseWorldClocks(setting("worldClocks", ""))
+
+  // ---- Probe lifecycle (v0.5.1): every `date` run for a world clock — here
+  //      and in SettingsView.qml — goes through timeout(1) (Probe.js). Last
+  //      exit code per probe: 0 = clean, 124 = TERM'd at the deadline, 9 +
+  //      CrashExit = KILL'd a second later (a shell would print 137). A killed
+  //      run produces nothing the row would show (its output fails the
+  //      h:mm AM/PM check) and `running` clears on process death, so the next
+  //      minute tick's refreshZone() starts a fresh run — nothing stays busy.
+  property int zoneProbeExit: -1
+  property int zoneRowProbeExit: -1
+  property int probeFailures: 0      // non-zero exits since load
+  property int probeDeadlines: 0     // of those, runs killed at their deadline
+
+  function noteProbeExit(which: string, code: int, status: int) {
+    if (which === "zone") root.zoneProbeExit = code
+    else root.zoneRowProbeExit = code
+    if (code !== 0)
+      root.probeFailures++
+    if (code === 124 || code === 137 || (code === 9 && status === 1))
+      root.probeDeadlines++
+  }
 
   property bool settingsOpen: false
 
@@ -555,7 +577,7 @@ Panel {
 
                   Process {
                     id: zoneProc
-                    command: ["date", "+%-I:%M %p"]
+                    command: Probe.wrap(Probe.DEADLINE_MS.zone, ["date", "+%-I:%M %p"])
                     environment: ({ "TZ": zoneDelegate.modelData.zone })
                     stdout: StdioCollector {
                       waitForEnd: true
@@ -564,6 +586,12 @@ Panel {
                         zoneDelegate.zoneTime = /^[0-9]{1,2}:[0-9]{2} (AM|PM)$/.test(t) ? t : ""
                       }
                     }
+                    // Reached like every other root.* in this delegate, which
+                    // qmllint flags one by one; silenced here so this change
+                    // adds no warning of its own.
+                    // qmllint disable unqualified
+                    onExited: function (code, status) { root.noteProbeExit("zone", code, status) }
+                    // qmllint enable unqualified
                   }
 
                   Text {

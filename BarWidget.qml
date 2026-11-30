@@ -4,6 +4,7 @@ import Quickshell.Io
 import qs.Commons
 import qs.Ui
 import "Model.js" as Model
+import "Probe.js" as Probe
 
 // Date/time label for the bar, and the host for the calendar popup.
 //
@@ -117,9 +118,27 @@ BarWidget {
       saveSettings({ timerDoneAt: 0 })
   }
 
+  // ---- Probe lifecycle (v0.5.1): the notification runs under a hard deadline
+  //      (Probe.js). Last exit code: 0 = clean, 124 = TERM'd at the deadline,
+  //      9 + CrashExit = KILL'd a second later (a shell would print 137).
+  //      Fire-and-forget, so a dead run keeps nothing busy: `running` clears on
+  //      process death and the kill-and-restart guard in notifyPhase() re-arms.
+  property int notifyProbeExit: -1
+  property int probeFailures: 0      // non-zero exits since load
+  property int probeDeadlines: 0     // of those, runs killed at their deadline
+
+  function noteProbeExit(which: string, code: int, status: int) {
+    if (which === "notify") root.notifyProbeExit = code
+    if (code !== 0)
+      root.probeFailures++
+    if (code === 124 || code === 137 || (code === 9 && status === 1))
+      root.probeDeadlines++
+  }
+
   Process {
     id: pomoNotifyProc
-    command: ["true"]
+    command: Probe.wrap(Probe.DEADLINE_MS.notify, ["true"])
+    onExited: function (code, status) { root.noteProbeExit("notify", code, status) }
   }
 
   function notifyPhase(mode) {
@@ -128,7 +147,7 @@ BarWidget {
       ? pomodoroFocusMin + " min focus block — go."
       : (mode === "longbreak" ? Model.POMODORO_LONG_BREAK_MIN : pomodoroBreakMin) + " min break."
     if (pomoNotifyProc.running) pomoNotifyProc.running = false
-    pomoNotifyProc.command = ["omarchy-notification-send", title, body]
+    pomoNotifyProc.command = Probe.wrap(Probe.DEADLINE_MS.notify, ["omarchy-notification-send", title, body])
     pomoNotifyProc.running = true
   }
 
